@@ -1,7 +1,7 @@
 name: Diagnose RootFS Image
 
 # 镜像体检：把某次运行产出的 rootfs.img 挂起来，逐项检查引导相关状态
-# （fstab / 内核模块 / 固件 / 已启用 unit / ext4 几何与文件大小是否自洽 …）
+# （fstab / 内核模块 / 固件 / 已启用 unit / btrfs 超级块与文件大小是否自洽 …）
 # 用途：设备刷入后黑屏等问题时，先确认镜像本身是否完整、自洽。
 on:
   workflow_dispatch:
@@ -59,19 +59,31 @@ jobs:
             --name "${{ steps.pick.outputs.artifact }}" --dir img
           find img -name '*.img' -exec ls -l {} \;
 
-      - name: ext4 geometry check
+      - name: Install btrfs tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq btrfs-progs
+          sudo modprobe btrfs 2>/dev/null || true
+
+      - name: btrfs superblock check
         run: |
           IMG="$(find img -name 'rootfs*.img' | head -n1)"
           [ -n "$IMG" ] || { echo "::error::压缩包里没有 rootfs*.img"; exit 1; }
           echo "IMG=$IMG" >> "$GITHUB_ENV"
           echo "文件大小: $(stat -c%s "$IMG")  ($(du -h "$IMG" | cut -f1))"
-          python3 scripts/tools/ext4-info.py "$IMG"
+          python3 scripts/tools/btrfs-info.py "$IMG"
 
       - name: Mount and dump
         run: |
           sudo mkdir -p /mnt/img
-          sudo mount -o loop,ro "$IMG" /mnt/img
-          echo "已挂载 $IMG"
+          # 根子卷是 @（同时也是默认子卷）；显式 subvol=@ 更直观
+          sudo mount -o loop,ro,subvol=@ "$IMG" /mnt/img
+          echo "已挂载 $IMG（subvol=@）"
+
+          echo "===== btrfs 子卷 ====="
+          sudo btrfs subvolume list /mnt/img 2>/dev/null | sed 's/^/    /' || echo "(无法列出子卷)"
+          echo "===== btrfs 使用情况 ====="
+          sudo btrfs filesystem usage /mnt/img 2>/dev/null | sed 's/^/    /' || true
 
           echo "===== /etc/os-release ====="
           sudo cat /mnt/img/etc/os-release 2>/dev/null || echo "(缺失)"

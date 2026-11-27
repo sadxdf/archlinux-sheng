@@ -196,12 +196,18 @@ EOF
 esac
 
 # ---------------------------------------------------------------------------
-# 6) fstab（PARTLABEL 定位根分区；x-systemd.growfs 首启自动扩容）
+# 6) fstab（PARTLABEL 定位根分区；btrfs 子卷；x-systemd.growfs 首启自动扩容）
+#    子卷布局见 scripts/host/00-prepare-image.sh：@ 已设为默认子卷，
+#    所以内核即使没拿到 rootflags=subvol=@ 也能挂到根子卷。
 # ---------------------------------------------------------------------------
-log "写入 fstab: PARTLABEL=$PARTITION_LABEL"
+log "写入 fstab: PARTLABEL=$PARTITION_LABEL（btrfs 子卷）"
 cat > /etc/fstab <<EOF
-# <file system>            <mount point>  <type>  <options>                          <dump> <pass>
-PARTLABEL=$PARTITION_LABEL /              ext4    defaults,x-systemd.growfs         0      1
+# <file system>        <mount point>            <type>  <options>                                                         <dump> <pass>
+PARTLABEL=$PARTITION_LABEL /                    btrfs   defaults,noatime,compress=zstd:1,x-systemd.growfs,subvol=@          0      0
+PARTLABEL=$PARTITION_LABEL /home                btrfs   defaults,noatime,compress=zstd:1,subvol=@home                      0      0
+PARTLABEL=$PARTITION_LABEL /var/log             btrfs   defaults,noatime,compress=zstd:1,subvol=@log                       0      0
+PARTLABEL=$PARTITION_LABEL /var/cache/pacman/pkg btrfs  defaults,noatime,compress=zstd:1,subvol=@pkg                       0      0
+PARTLABEL=$PARTITION_LABEL /.snapshots          btrfs   defaults,noatime,compress=zstd:1,subvol=@snapshots                 0      0
 EOF
 
 # ---------------------------------------------------------------------------

@@ -47,6 +47,13 @@ export ALARM_TARBALL_URL="${ALARM_TARBALL_URL:-http://os.archlinuxarm.org/os/Arc
 export ALARM_MIRROR="${ALARM_MIRROR:-http://mirror.archlinuxarm.org}"
 
 # ---------------------------------------------------------------------------
+# rootfs 文件系统
+#   btrfs（子卷布局见 host/00-prepare-image.sh）。固定 FSID 让不同次构建的
+#   镜像 UUID 一致；fstab 用 PARTLABEL 定位，不依赖 UUID。
+# ---------------------------------------------------------------------------
+export ROOTFS_FS_UUID="${ROOTFS_FS_UUID:-ee8d3593-59b1-480e-a3b6-4fefb17ee7d8}"
+
+# ---------------------------------------------------------------------------
 # Holo Core（Valve/Collabora 的 Steam Frame aarch64 预览；内容冻结在 Arch 2025-11 状态）
 #   rootfs：system.rootfs.zst（base + base-devel 底座，无内核镜像/DTB/桌面）
 #   仓库：  <HOLO_MIRROR>/$repo/os/$arch，只有 core 与 extra，SigLevel = Optional

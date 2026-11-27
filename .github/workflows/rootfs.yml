@@ -148,7 +148,7 @@ on:
         type: string
         default: '10G'
       shrink_image:
-        description: '构建后收缩镜像（e2fsck + resize2fs -M）'
+        description: '构建后收缩镜像（btrfs filesystem resize）'
         required: false
         type: boolean
         default: true
@@ -308,7 +308,7 @@ jobs:
       - name: Install Host Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq curl git gh e2fsprogs xz-utils zstd \
+          sudo apt-get install -y -qq curl git gh btrfs-progs xz-utils zstd \
             libarchive-tools rsync gzip
 
       - name: "[Prebuilt] Download Kernel & boot.img"
@@ -337,16 +337,18 @@ jobs:
           ./scripts/host/11-make-bootimg.sh Image.gz-dtb_sheng
 
       # ---------------------------------------------------------------------
-      # 给 boot.img 的 cmdline 补 rootwait（关键，实机验证过）：
-      #   root=PARTLABEL=… 的解析要等块设备枚举 + 分区表扫描完成；没有 rootwait 时内核
-      #   找不到设备就直接 panic，而显示器尚未初始化 → 屏幕全黑、一个字都没有。
-      #   这是时序竞态，同一份镜像有时能起有时全黑。上游 release 的 boot.img 不带它，
-      #   所以两条路径（prebuilt / custom）出来的 boot.img 都要补。
+      # 给 boot.img 的 cmdline 补 rootwait 与 rootflags（关键，实机验证过）：
+      #   * root=PARTLABEL=… 的解析要等块设备枚举 + 分区表扫描完成；没有 rootwait 时内核
+      #     找不到设备就直接 panic，而显示器尚未初始化 → 屏幕全黑、一个字都没有。
+      #   * rootfs 是 btrfs 子卷布局，无 initramfs 时内核直接挂 root= 分区，
+      #     必须用 rootfstype=btrfs + rootflags=subvol=@ 指定根子卷（否则会挂到
+      #     subvolid=5 顶层，找不到 init）。上游 release 的 boot.img 两者都不带，
+      #     所以两条路径（prebuilt / custom）都要补。
       # ---------------------------------------------------------------------
-      - name: Add rootwait to boot.img
+      - name: Add rootwait and btrfs rootflags to boot.img
         run: |
           chmod +x scripts/host/05-patch-bootimg-cmdline.sh
-          bash scripts/host/05-patch-bootimg-cmdline.sh boot.img rootwait
+          bash scripts/host/05-patch-bootimg-cmdline.sh boot.img rootwait rootfstype=btrfs rootflags=subvol=@
 
       # ---------------------------------------------------------------------
       # 收集 _packages.yml 产出的全部 pacman 包到 pkgs/
@@ -570,7 +572,7 @@ jobs:
             echo "| 分区（PARTLABEL） | ${{ steps.parse.outputs.label }} |"
             echo "| 内核来源 | ${{ inputs.kernel_source }} |"
             echo "| quiet boot | ${{ steps.parse.outputs.quiet_boot_enabled }} |"
-            echo "| initramfs | 不生成（CONFIG_EXT4_FS=y，可直接挂载 ext4 根分区启动） |"
+            echo "| initramfs | 不生成（CONFIG_BTRFS_FS=y，可直接挂载 btrfs 根分区启动；cmdline 带 rootflags=subvol=@） |"
             echo "| rootfs.img | $(du -h rootfs.img 2>/dev/null | cut -f1 || echo 'N/A') |"
             echo "| boot.img | $(du -h boot.img 2>/dev/null | cut -f1 || echo 'N/A') |"
             echo "| 本地 pacman 包数量 | $(find pkgs -maxdepth 1 -name '*.pkg.tar.*' 2>/dev/null | wc -l) |"

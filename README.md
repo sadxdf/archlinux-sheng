@@ -26,11 +26,31 @@
 | **kernel_release** | `7.2.6` | `prebuilt` 取哪个 release（留空则取最新；固定版本便于复现），boot 镜像与内核 deb 同源 |
 | **kernel_repo / kernel_branch / kernel_config** | `ianchb/sm8550-mainline` / `sheng-7.2.6` / `sm8550.config` | 仅 `custom_build` 使用；仓库内 `sm8550.config` 与上游同名 release 同步（当前 = 7.2.6） |
 | **firmware_repo / firmware_branch** | `ianchb/sheng-firmware` / `master` | 设备固件来源（构建时打成 tar.zst 供 makepkg 离线使用） |
-| **rootfs_size** | `10G` | 镜像初始大小；构建后收缩，首启由 `x-systemd.growfs` 扩到分区实际大小 |
-| **shrink_image** | `true` | 构建后 `e2fsck -fy` + `resize2fs -M` 收缩镜像 |
+| **rootfs_size** | `10G` | 镜像初始大小（**btrfs**，子卷布局见下）；构建后按已用空间收缩，首启由 `x-systemd.growfs` 扩到分区实际大小 |
+| **shrink_image** | `true` | 构建后挂载镜像用 `btrfs filesystem resize` 收缩（保留 `SHRINK_SLACK`，默认 512M） |
 | **upload_artifacts** | `true` | 设为 `false` 只验证流程、不产出 Artifact |
 
-与姊妹项目 ubuntu-sheng 的差异只有两处：没有 `ubuntu_series` 输入；`browser` 默认为 `firefox`。
+与姊妹项目 ubuntu-sheng 的差异：没有 `ubuntu_series` 输入；`browser` 默认为 `firefox`；
+根文件系统由 ext4 换成 **btrfs + 子卷**（见下）。
+
+## 文件系统与子卷
+
+`rootfs.img` 是 **btrfs**（纯文件系统，无分区表），`mkfs.btrfs` 时预建以下子卷，
+并把 `@` 设为**默认子卷**：
+
+| 子卷 | 挂载点 | 说明 |
+|---|---|---|
+| `@` | `/` | 根；设为默认子卷，无 initramfs 也能直接启动 |
+| `@home` | `/home` | 用户数据，便于单独快照 / 回滚 |
+| `@log` | `/var/log` | 日志，避免日志写入污染根快照 |
+| `@pkg` | `/var/cache/pacman/pkg` | pacman 缓存，快照时排除 |
+| `@snapshots` | `/.snapshots` | 预留给 snapper / timeshift 等快照工具 |
+
+挂载选项统一为 `noatime,compress=zstd:1`，根子卷额外带 `x-systemd.growfs`（首启扩满分区）。
+
+**不生成 initramfs**：内核 `sm8550.config` 里 `CONFIG_BTRFS_FS=y`，可直接挂载 btrfs 根分区启动。
+由于内核直接挂载 `root=` 分区，`boot.img` 的 cmdline 会显式带 `rootfstype=btrfs rootflags=subvol=@`
+（prebuilt 与 custom 两条路径都会补，见 `.github/workflows/rootfs.yml`）。
 
 **两种底包（`rootfs_base`）**：设备功能包（内核 / 固件 / 传感器 / `xiaomi-*`）在两种模式下都会重新构建，
 但**构建 chroot 与软件源跟着底包走**（`alarm` → ALARM 滚动仓库，`holo-core` → holo-packages 快照），

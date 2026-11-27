@@ -21,5 +21,5 @@ for d in dev/pts dev proc sys; do
 done
 
 # 注意：这里只卸载 chroot 用的虚拟文件系统，不卸载镜像本身
-# （镜像的卸载由 04-finalize-image.sh 负责，否则 e2fsck 会拒绝在"已挂载"的文件上运行）
+# （镜像及其子卷的卸载由 04-finalize-image.sh 负责，否则后续收缩/校验会因“已挂载”失败）
 log "虚拟文件系统清理完成"

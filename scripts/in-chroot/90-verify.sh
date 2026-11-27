@@ -3,7 +3,7 @@
 #
 # 对应 ubuntu-sheng 的 90-verify.sh，但把 snap 相关检查换成了 Arch 侧真正重要的检查：
 #   * /usr/lib/modules/<kver>/modules.dep 必须存在（无 initramfs 启动的前提）
-#   * fstab 必须按 PARTLABEL + x-systemd.growfs 写好
+#   * fstab 必须按 PARTLABEL + btrfs 子卷 + x-systemd.growfs 写好
 #   * 选择了语言时 /etc/locale.conf 必须存在，且 locale 已生成
 #   * 设备关键文件必须存在（adsprpcd / iio-sensor-proxy / ssccli / ssc 注册表）
 #   * 我们的本地 pacman 包必须真的被 pacman 收录（pacman -Q ...）
@@ -99,15 +99,43 @@ if [[ -n "$KVER" && -f "/usr/lib/modules/$KVER/modules.alias" ]]; then
 else
   fail "缺少 modules.alias，设备驱动可能无法自动加载"
 fi
+# btrfs 必须是**内建**（modules.builtin），不能是模块：本镜像不生成 initramfs，
+# 内核挂 root= 之前无法加载模块。若这里失败，设备会因挂不上根分区而黑屏。
+if [[ -n "$KVER" && -f "/usr/lib/modules/$KVER/modules.builtin" ]]; then
+  if grep -qE '(^|/)fs/btrfs/btrfs\.ko' "/usr/lib/modules/$KVER/modules.builtin" 2>/dev/null; then
+    pass "btrfs 已内建（无 initramfs 也能挂载根分区）"
+  else
+    fail "btrfs 未内建（modules.builtin 中没有 btrfs.ko）—— 无 initramfs 时无法挂载 btrfs 根分区"
+  fi
+else
+  skip "缺少 modules.builtin，无法确认 btrfs 是否内建（请人工确认内核 CONFIG_BTRFS_FS=y）"
+fi
 
 # ---------------------------------------------------------------------------
-# 3) fstab
+# 3) fstab（btrfs 根 + 子卷）
 # ---------------------------------------------------------------------------
-if grep -qE "^PARTLABEL=.*[[:space:]]/[[:space:]]+ext4.*x-systemd\.growfs" /etc/fstab 2>/dev/null; then
-  pass "fstab 正确（PARTLABEL + x-systemd.growfs）"
+ROOT_ENTRY="$(grep -E '^[^#]*[[:space:]]/[[:space:]]+btrfs[[:space:]]' /etc/fstab 2>/dev/null || true)"
+if [[ -n "$ROOT_ENTRY" ]] && grep -qE 'subvol=@([,[:space:]]|$)' <<<"$ROOT_ENTRY" \
+   && grep -q 'x-systemd\.growfs' <<<"$ROOT_ENTRY"; then
+  pass "fstab 正确（PARTLABEL + btrfs + subvol=@ + x-systemd.growfs）"
 else
   fail "fstab 不符合预期: $(tr '\n' ' ' < /etc/fstab 2>/dev/null)"
 fi
+
+if pac_installed btrfs-progs; then
+  pass "btrfs-progs 已安装（btrfs 命令 / x-systemd.growfs 依赖）"
+else
+  fail "未安装 btrfs-progs（缺少 btrfs 命令，首启 growfs 会失败）"
+fi
+
+# 子卷挂载项必须齐备（缺一个就意味着该目录会落在根子卷里，快照/回滚语义变掉）
+for sv in @home @log @pkg @snapshots; do
+  if grep -qE "subvol=${sv}([,[:space:]]|$)" /etc/fstab 2>/dev/null; then
+    pass "fstab 含子卷 $sv"
+  else
+    fail "fstab 缺少子卷 $sv"
+  fi
+done
 
 # ---------------------------------------------------------------------------
 # 4) locale

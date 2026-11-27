@@ -17,7 +17,9 @@ systemd
 systemd-sysvcompat
 sudo
 kmod
-e2fsprogs
+# 根文件系统是 btrfs（见 host/00-prepare-image.sh）：用户态需要 btrfs 命令，
+# 尤其是首启时 fstab 的 x-systemd.growfs 要靠 `btrfs filesystem resize` 扩容。
+btrfs-progs
 vim
 nano
 wget

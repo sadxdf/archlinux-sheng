@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # 11-make-bootimg.sh —— custom_build 时用本地 mkbootimg 生成 boot.img
 #
-# 与 ubuntu-sheng 的 11-make-bootimg.sh 完全一致（与发行版无关）：
+# 与 ubuntu-sheng 的 11-make-bootimg.sh 基本一致（与发行版无关），差异：
+# rootfs 是 btrfs，cmdline 必须带 rootflags=subvol=@（不与 initramfs 共存时，
+# 内核直接挂载 root= 分区，需通过 rootflags 指定根子卷）。
 # Image.gz 与 sm8550-xiaomi-sheng.dtb 已拼接为 Image.gz-dtb_sheng，
-# cmdline 为 root=PARTLABEL=<分区>，quiet boot 时追加 quiet splash 等参数。
+# cmdline 为 root=PARTLABEL=<分区> rootflags=subvol=@，quiet boot 时追加 quiet splash 等参数。
 #
 # 环境变量：
 #   PARTITION_LABEL  userdata / linux / 自定义
@@ -22,7 +24,7 @@ QUIET_BOOT="${QUIET_BOOT:-false}"
 [[ -f "$KERNEL_IMAGE" ]] || die "内核镜像不存在: $KERNEL_IMAGE"
 [[ -f mkbootimg ]] || die "仓库内缺少 mkbootimg"
 
-CMDLINE="root=PARTLABEL=${PARTITION_LABEL}"
+CMDLINE="root=PARTLABEL=${PARTITION_LABEL} rootfstype=btrfs rootflags=subvol=@"
 if [[ "$QUIET_BOOT" == "true" ]]; then
   CMDLINE="${CMDLINE} quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
 fi

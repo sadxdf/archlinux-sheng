@@ -4,7 +4,7 @@
 #   plymouth         → Arch 的 plymouth 在 extra（已核实存在）
 #   plymouth-themes  → Arch 的 plymouth-themes 在 extra（提供 spinner/glow 等主题）
 #   mkinitcpio       → Arch 的 initramfs 生成工具。**不生成 initramfs**（内核
-#                      sm8550.config 里 CONFIG_EXT4_FS=y，可直接挂载 ext4 根分区启动，
+#                      sm8550.config 里 CONFIG_BTRFS_FS=y，可直接挂载 btrfs 根分区启动，
 #                      与上游 Debian 版一致）。安装它只是为了用户日后要自己加
 #                      plymouth hook 时有工具可用，见 README「已知限制」。
 plymouth
