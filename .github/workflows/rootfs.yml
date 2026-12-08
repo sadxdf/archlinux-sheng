@@ -121,7 +121,7 @@ on:
         description: '内核分支'
         required: false
         type: string
-        default: 'sheng-7.2.6'
+        default: 'sheng-7.3.4'
       kernel_config:
         description: '内核配置文件（仓库内文件名）'
         required: false
@@ -131,7 +131,7 @@ on:
         description: 'prebuilt 内核取哪个 release（留空则取最新；固定版本可复现构建）'
         required: false
         type: string
-        default: '7.2.6'
+        default: '7.3.4'
       firmware_repo:
         description: '设备固件仓库'
         required: false

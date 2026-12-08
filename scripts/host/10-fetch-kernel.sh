@@ -10,7 +10,7 @@
 # 环境变量：
 #   BOOT_IMG_PATTERN  例如 boot_sheng_dualboot_plymouth.img
 #   KERNEL_RELEASES_REPO  默认 ianchb/sm8550-mainline
-#   KERNEL_RELEASE    指定 release tag（例如 7.2.6）；留空则取最新 release
+#   KERNEL_RELEASE    指定 release tag（例如 7.3.4）；留空则取最新 release
 #   GH_TOKEN          GitHub Actions 自动注入
 #
 # 产出: boot.img、debs/<内核 deb>

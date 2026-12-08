@@ -43,7 +43,7 @@ on:
         description: '内核仓库分支'
         required: false
         type: string
-        default: 'sheng-7.2.6'
+        default: 'sheng-7.3.4'
       kernel_config:
         description: '内核配置文件（仓库内文件名）'
         required: false
@@ -229,11 +229,10 @@ jobs:
         run: |
           set -euo pipefail
           repo="${KERNEL_RELEASES_REPO:-ianchb/sm8550-mainline}"
-          # ⚠️ 这里**不能**图省事直接取「最新 release」。上游同时存在
-          #      tag `7.2.6`      （09-16 构建，内核 7.2.6-sm8550-00102-gef2f794ee6f0，#241）
-          #      tag `7.2.6-mac`  （09-17 构建，内核 7.2.6-sm8550-00103-g42f3b40c702a）
-          #    而 boot.img 是按钉住的 kernel_release 取的。一旦内核 deb 取到「最新 release」，
-          #    就会出现「rootfs 模块 00103 / boot.img 内核 00102」的版本错配 ——
+          # ⚠️ 这里**不能**图省事直接取「最新 release」。上游可能在不同 tag 上
+          #    发布内核 deb（例如曾同时存在 `7.2.6` 与 `7.2.6-mac`，两者内核版本
+          #    差一个提交）。boot.img 是按钉住的 kernel_release 取的，一旦内核 deb
+          #    取到「最新 release」，就会出现「rootfs 模块 / boot.img 内核」的版本错配 ——
           #    vermagic 不匹配 + /usr/lib/modules/<uname -r> 目录名对不上 → 内核不加载模块 → 设备黑屏（实跑踩过）。
           tag="${KERNEL_RELEASE:-}"
           if [[ -z "$tag" ]]; then
