@@ -22,6 +22,13 @@ JOBS="${JOBS:-$(nproc)}"
 [[ -d "$SRC" ]] || { echo "[stage-kernel] 找不到源码目录: $SRC" >&2; exit 1; }
 [[ -f "$CFG" ]] || { echo "[stage-kernel] 找不到 config: $CFG" >&2; exit 1; }
 
+# make -C 会让 recipe 在源码目录里执行，相对路径（如 INSTALL_MOD_PATH）会按
+# $SRC 解析。这里统一转成绝对路径，否则模块会装到 <src>/<stage>/usr 而不是
+# 工作区的 <stage>/usr，makepkg 的 pkgver()/package() 就会报 "stage/ 为空"。
+SRC="$(cd "$SRC" && pwd)"
+mkdir -p "$STAGE"
+STAGE="$(cd "$STAGE" && pwd)"
+
 # ccache（存在则启用）
 if command -v ccache >/dev/null 2>&1; then
   export CCACHE_DIR="${CCACHE_DIR:-$HOME/.ccache}"
@@ -46,6 +53,10 @@ echo "[stage-kernel] 内核版本: $KVER"
 
 echo "[stage-kernel] 安装模块 -> $STAGE/usr/lib/modules/$KVER"
 make -C "$SRC" -j"$JOBS" ARCH=arm64 LLVM=1 INSTALL_MOD_PATH="$STAGE/usr" modules_install
+[[ -d "$STAGE/usr/lib/modules/$KVER" ]] || {
+  echo "[stage-kernel] 模块未安装到 $STAGE/usr/lib/modules/$KVER（INSTALL_MOD_PATH 必须是绝对路径）" >&2
+  exit 1
+}
 rm -rf "$STAGE/usr/lib/modules/$KVER/build" "$STAGE/usr/lib/modules/$KVER/source"
 
 install -d "$STAGE/boot"

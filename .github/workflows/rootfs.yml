@@ -168,6 +168,10 @@ jobs:
     name: Build Device Packages (pacman)
     uses: ./.github/workflows/_packages.yml
     with:
+      # 各作业里 actions/checkout 检出的代码必须来自本仓库，否则会落到
+      # _packages.yml 的默认值 code002-2/archlinux-sheng，本仓库的 scripts/、
+      # packages/ 与 sm8550.config 全部不生效。
+      source_repo: ${{ github.repository }}
       kernel_source: ${{ inputs.kernel_source }}
       kernel_repo: ${{ inputs.kernel_repo }}
       kernel_branch: ${{ inputs.kernel_branch }}
